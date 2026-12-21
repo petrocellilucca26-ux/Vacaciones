@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><script src="/_static/chart.umd.min.js"></script><script>Chart.defaults.maintainAspectRatio=false;Chart.defaults.responsive=true;</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presupuesto de vacaciones</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1d2433;--muted:#6b7385;--acc:#009999;--warn:#e0a100;--bad:#d64545;--ok:#2e9e5b;--line:#e3e7ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}
+.hright{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.trips button{background:transparent;color:#fff;border:1px solid #fff8;padding:8px 14px;border-radius:20px;cursor:pointer;margin-left:6px}
+.trips button.on{background:var(--acc);border-color:var(--acc)}
+button.add{background:var(--warn);color:#1d2433;border:0;padding:10px 16px;border-radius:20px;cursor:pointer;font-weight:700}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 16px;overflow-x:auto}
+nav button{border:0;background:none;padding:14px 16px;cursor:pointer;color:var(--muted);font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+main{padding:20px;max-width:1100px;margin:auto}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 1px 3px #0001;margin-bottom:16px}
+.card h2{font-size:17px;margin:0 0 12px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:8px}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px;margin-top:4px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:140px}
+button.p{background:var(--acc);color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+button.g{background:#eef1f6;border:0;padding:9px 14px;border-radius:8px;cursor:pointer}
+button.ic{background:none;border:0;cursor:pointer;font-size:16px;padding:2px 6px}
+button.ic.del{color:var(--bad);font-size:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase}
+.bar{height:12px;background:#e9edf3;border-radius:6px;overflow:hidden}
+.bar>div{height:100%;background:var(--ok);transition:width .4s}
+.stat{font-size:24px;font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.pos{color:var(--ok)} .neg{color:var(--bad)}
+.chips label{display:inline-flex;align-items:center;gap:4px;margin:4px 8px 0 0;color:var(--ink);background:#eef1f6;padding:5px 9px;border-radius:14px;font-size:13px}
+.chips input{width:auto;margin:0}
+.hide{display:none!important}
+.tag{background:#e6f7f7;color:#007070;padding:2px 8px;border-radius:10px;font-size:12px}
+.settle{padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chartbox{position:relative;height:300px}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;z-index:10;overflow:auto}
+.modal .box{background:#fff;border-radius:14px;padding:22px;width:min(680px,100%);box-shadow:0 10px 30px #0004}
+.modal .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+.warn{background:#fff7e0;border:1px solid #f0d27a;border-radius:8px;padding:10px;font-size:13px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Presupuesto de vacaciones</h1>
+  <div class="hright">
+    <div class="trips">
+      <button data-trip="pde">Punta del Este</button>
+      <button data-trip="carilo">Cariló</button>
+    </div>
+    <button class="add" id="btnAdd">+ Agregar gasto</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="resumen">Resumen</button>
+  <button data-tab="gastos">Gastos</button>
+  <button data-tab="graficos">Gráficos</button>
+  <button data-tab="cuentas">Cuentas compartidas</button>
+  <button data-tab="ajustes">Ajustes</button>
+</nav>
+<main>
+  <section id="resumen"></section>
+  <section id="gastos" class="hide"></section>
+  <section id="graficos" class="hide">
+    <div class="grid">
+      <div class="card"><h2>Mi gasto por categoría</h2><div class="chartbox"><canvas id="cPie"></canvas></div></div>
+      <div class="card"><h2>Mi gasto acumulado vs. presupuesto</h2><div class="chartbox"><canvas id="cLine"></canvas></div></div>
+    </div>
+    <div class="card"><h2>Quién pagó y cuánto le corresponde a cada uno</h2><div class="chartbox"><canvas id="cPeople"></canvas></div></div>
+  </section>
+  <section id="cuentas" class="hide"></section>
+  <section id="ajustes" class="hide"></section>
+</main>
+<div class="modal hide" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='presupuesto-vacaciones-v1';
+const CATS=['Alojamiento','Comida','Transporte','Actividades','Compras','Otros'];
+const CURS=['USD','UYU','ARS'];
+const CUR_NAMES={USD:'Dólares (USD)',UYU:'Pesos uruguayos (UYU)',ARS:'Pesos argentinos (ARS)'};
+const PAL=['#009999','#f4a261','#e76f51','#2a9d8f','#264653','#8ab17d'];
+// Cotizaciones de ejemplo: cuántas unidades vale 1 USD. Actualizalas en Ajustes.
+const newTrip=name=>({name,base:'USD',rates:{USD:1,UYU:40,ARS:1200},budget:0,me:'Yo',people:['Yo'],expenses:[]});
+const defaultDb=()=>({active:'pde',tab:'resumen',trips:{pde:newTrip('Punta del Este'),carilo:newTrip('Cariló')}});
+function loadDb(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
+  if(!d||!d.trips)return defaultDb();
+  // Migración de datos de versiones anteriores
+  Object.values(d.trips).forEach(t=>{
+    if(!t.base)t.base='USD';
+    if(!t.rates)t.rates={USD:1,UYU:40,ARS:1200};
+    delete t.symbol;
+    t.expenses.forEach(e=>{if(!e.cur)e.cur='USD';});
+  });
+  return d;
+}
+let db=loadDb();
+let charts={};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=()=>db.trips[db.active];
+const num=n=>(Math.round(n*100)/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt=(n,cur)=>`${num(n)} ${cur||T().base}`;
+// Convierte un monto de una moneda a la moneda base del viaje
+const conv=(a,cur,t=T())=>a/t.rates[cur]*t.rates[t.base];
+const shareOf=(e,p)=>e.among.includes(p)?e.amount/e.among.length:0;
+const today=()=>new Date().toISOString().slice(0,10);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),1800);}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}renderAll();}
+
+function calc(t){
+  const r={my:0,group:0,cat:Object.fromEntries(CATS.map(c=>[c,0])),paid:{},owed:{},byCur:Object.fromEntries(CURS.map(c=>[c,0]))};
+  t.people.forEach(p=>{r.paid[p]=0;r.owed[p]=0;});
+  t.expenses.forEach(e=>{
+    const total=conv(e.amount,e.cur,t);
+    r.group+=total; r.byCur[e.cur]+=e.amount;
+    r.paid[e.payer]=(r.paid[e.payer]||0)+total;
+    const my=conv(shareOf(e,t.me),e.cur,t);
+    r.my+=my; r.cat[e.cat]=(r.cat[e.cat]||0)+my;
+    e.among.forEach(p=>{r.owed[p]=(r.owed[p]||0)+total/e.among.length;});
+  });
+  return r;
+}
+function settle(t,r){
+  const bal=t.people.map(p=>({p,v:Math.round(((r.paid[p]||0)-(r.owed[p]||0))*100)}));
+  const cred=bal.filter(b=>b.v>0).sort((a,b)=>b.v-a.v);
+  const debt=bal.filter(b=>b.v<0).sort((a,b)=>a.v-b.v);
+  const out=[];let i=0,j=0;
+  while(i<cred.length&&j<debt.length){
+    const amt=Math.min(cred[i].v,-debt[j].v);
+    out.push({from:debt[j].p,to:cred[i].p,amt:amt/100});
+    cred[i].v-=amt;debt[j].v+=amt;
+    if(cred[i].v===0)i++;
+    if(debt[j].v===0)j++;
+  }
+  return {bal,out};
+}
+
+/* ---------- Formulario de gasto ---------- */
+function expenseForm(e=null){
+  const t=T();
+  const v=e||{date:today(),cat:'Comida',desc:'',amount:'',cur:t.base,payer:t.me,among:t.people};
+  return `
+  <form class="fg" ${e?`data-edit="${e.id}"`:''}>
+    <div class="row">
+      <label>Fecha<input type="date" name="date" required value="${v.date}"></label>
+      <label>Categoría<select name="cat">${CATS.map(c=>`<option ${c===v.cat?'selected':''}>${c}</option>`).join('')}</select></label>
+      <label>Descripción<input name="desc" required placeholder="Ej: Cena en La Pasiva" value="${esc(v.desc)}"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Monto<input name="amount" type="number" step="0.01" min="0.01" required value="${v.amount}"></label>
+      <label>Moneda<select name="cur">${CURS.map(c=>`<option value="${c}" ${c===v.cur?'selected':''}>${CUR_NAMES[c]}</option>`).join('')}</select></label>
+      <label>¿Quién lo pagó?<select name="payer">${t.people.map(p=>`<option ${p===v.payer?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    </div>
+    <p class="muted hint" style="margin:8px 0 0"></p>
+    <div style="margin-top:8px"><span class="muted">¿Para quién es? (tildá las personas)</span>
+      <div class="chips">${t.people.map(p=>`<label><input type="checkbox" name="among" value="${esc(p)}" ${v.among.includes(p)?'checked':''}>${esc(p)}</label>`).join('')}</div>
+    </div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="p" type="submit">${e?'Guardar cambios':'Agregar gasto'}</button>
+      ${e?'<button class="g" type="button" data-cancel>Cancelar</button>':''}
+    </p>
+  </form>`;
+}
+function updateHint(form){
+  const t=T(),amt=parseFloat(form.amount.value),cur=form.cur.value,hint=form.querySelector('.hint');
+  if(!(amt>0)||cur===t.base){hint.textContent='';return;}
+  hint.textContent=`≈ ${fmt(conv(amt,cur,t),t.base)} (con la cotización de Ajustes)`;
+}
+
+function renderResumen(){
+  const t=T(),r=calc(t),pct=t.budget>0?r.my/t.budget*100:0,rest=t.budget-r.my;
+  const color=pct>100?'var(--bad)':pct>80?'var(--warn)':'var(--ok)';
+  $('#resumen').innerHTML=`
+  <h2 style="margin:0 0 12px">${esc(t.name)} <span class="muted">· moneda: ${t.base}</span></h2>
+  <div class="grid">
+    <div class="card"><div class="muted">Presupuesto</div><div class="stat">${fmt(t.budget)}</div></div>
+    <div class="card"><div class="muted">Mi gasto (mi parte)</div><div class="stat">${fmt(r.my)}</div></div>
+    <div class="card"><div class="muted">Restante</div><div class="stat ${rest<0?'neg':'pos'}">${fmt(rest)}</div></div>
+    <div class="card"><div class="muted">Gasto total del grupo</div><div class="stat">${fmt(r.group)}</div></div>
+  </div>
+  <div class="card"><h2>Consumo del presupuesto: ${pct.toFixed(1)}%</h2>
+    <div class="bar"><div style="width:${Math.min(pct,100)}%;background:${color}"></div></div>
+    ${t.budget<=0?'<p class="muted">Definí un presupuesto en Ajustes para ver el porcentaje.</p>':''}
+    ${pct>100?'<p class="neg">Superaste el presupuesto.</p>':''}
+  </div>
+  <div class="card"><h2>Consumo por categoría (sobre el presupuesto total)</h2>
+    ${CATS.map(c=>{const p=t.budget>0?r.cat[c]/t.budget*100:0;return `
+      <div style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span>${c}</span><span>${fmt(r.cat[c])} &middot; ${p.toFixed(1)}%</span></div>
+        <div class="bar"><div style="width:${Math.min(p,100)}%"></div></div>
+      </div>`}).join('')}
+  </div>
+  <div class="card"><h2>Gastado en cada moneda (monto original)</h2>
+    <table>${CURS.map(c=>`<tr><td>${CUR_NAMES[c]}</td><td style="text-align:right">${fmt(r.byCur[c],c)}</td></tr>`).join('')}</table>
+  </div>
+  <p class="muted">"Mi gasto" es mi parte de cada gasto, convertida a ${t.base}. Si pagaste algo para otros, solo cuenta lo que te toca.</p>`;
+}
+
+function renderGastos(){
+  const t=T();
+  $('#gastos').innerHTML=`
+  <div class="card"><h2>Nuevo gasto</h2>${expenseForm()}</div>
+  <div class="card"><h2>Gastos cargados (${t.expenses.length})</h2>
+    ${t.expenses.length?`<div style="overflow-x:auto"><table>
+      <tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Monto</th><th>Equivale a</th><th>Pagó</th><th>Para</th><th>Mi parte</th><th></th></tr>
+      ${[...t.expenses].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<tr>
+        <td>${e.date}</td><td>${esc(e.desc)}</td><td><span class="tag">${e.cat}</span></td>
+        <td>${fmt(e.amount,e.cur)}</td>
+        <td class="muted">${e.cur===t.base?'—':fmt(conv(e.amount,e.cur),t.base)}</td>
+        <td>${esc(e.payer)}</td><td class="muted">${e.among.map(esc).join(', ')}</td>
+        <td>${fmt(conv(shareOf(e,t.me),e.cur))}</td>
+        <td style="white-space:nowrap"><button class="ic" data-edit-id="${e.id}" title="Editar">&#9998;</button>
+        <button class="ic del" data-del="${e.id}" title="Eliminar">&times;</button></td></tr>`).join('')}
+    </table></div>`:'<p class="muted">Todavía no hay gastos. Usá "+ Agregar gasto" arriba.</p>'}
+  </div>`;
+}
+
+function renderCuentas(){
+  const t=T(),r=calc(t),s=settle(t,r);
+  $('#cuentas').innerHTML=`
+  <div class="card"><h2>Balance por persona (en ${t.base})</h2>
+    <div style="overflow-x:auto"><table>
+      <tr><th>Persona</th><th>Pagó</th><th>Le corresponde</th><th>Saldo</th></tr>
+      ${t.people.map(p=>{const b=(r.paid[p]||0)-(r.owed[p]||0);
+        return `<tr><td>${esc(p)}${p===t.me?' <span class="tag">yo</span>':''}</td>
+        <td>${fmt(r.paid[p]||0)}</td><td>${fmt(r.owed[p]||0)}</td>
+        <td class="${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Le deben ':b<-0.005?'Debe ':''}${fmt(Math.abs(b))}</td></tr>`}).join('')}
+    </table></div>
+    <p class="muted">Saldo positivo: le deben plata. Saldo negativo: tiene que pagar. Todo se convierte a ${t.base} con las cotizaciones de Ajustes.</p>
+  </div>
+  <div class="card"><h2>Quién le paga a quién</h2>
+    ${s.out.length?s.out.map(x=>`<div class="settle"><span><b>${esc(x.from)}</b> le paga a <b>${esc(x.to)}</b></span><span class="neg"><b>${fmt(x.amt)}</b></span></div>`).join('')
+      :'<p class="muted">Todo está en cuentas. Nadie debe nada.</p>'}
+    <p class="muted">Calculado con la menor cantidad de transferencias posible.</p>
+  </div>`;
+}
+
+function renderAjustes(){
+  const t=T();
+  $('#ajustes').innerHTML=`
+  <div class="card"><h2>Viaje</h2>
+    <div class="row">
+      <label>Nombre<input id="s_name" value="${esc(t.name)}"></label>
+      <label>Presupuesto total (en ${t.base})<input id="s_budget" type="number" min="0" step="0.01" value="${t.budget}"></label>
+      <label>Moneda principal<select id="s_base">${CURS.map(c=>`<option value="${c}" ${c===t.base?'selected':''}>${CUR_NAMES[c]}</option>`).join('')}</select></label>
+      <label>Yo soy<select id="s_me">${t.people.map(p=>`<option ${p===t.me?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    </div>
+  </div>
+  <div class="card"><h2>Cotizaciones</h2>
+    <div class="warn">Las cotizaciones de ejemplo no son actuales. Actualizalas con el valor del día antes de cargar gastos.</div>
+    <div class="row">
+      <label>1 USD equivale a (pesos uruguayos, UYU)<input id="r_UYU" type="number" min="0" step="0.01" value="${t.rates.UYU}"></label>
+      <label>1 USD equivale a (pesos argentinos, ARS)<input id="r_ARS" type="number" min="0" step="0.01" value="${t.rates.ARS}"></label>
+    </div>
+    <p class="muted">Dólares (USD) es la referencia: 1 USD = 1.</p>
+    <p><button class="p" id="s_save">Guardar ajustes</button></p>
+  </div>
+  <div class="card"><h2>Personas del viaje</h2>
+    <div class="row"><input id="s_newp" placeholder="Nombre de la persona"><button class="g" id="s_addp">Agregar</button></div>
+    <ul style="padding-left:18px">${t.people.map(p=>`<li style="margin:8px 0">${esc(p)} ${p!==t.me?`<button class="ic del" data-rmp="${esc(p)}" title="Quitar">&times;</button>`:'<span class="tag">yo</span>'}</li>`).join('')}</ul>
+  </div>
+  <div class="card"><h2>Copia de seguridad</h2>
+    <p class="muted">Los datos se guardan en este navegador. Exportá un JSON para respaldarlos o pasarlos a otro equipo.</p>
+    <div class="row">
+      <button class="g" id="x_exp">Exportar JSON</button>
+      <label>Importar JSON<input type="file" id="x_imp" accept=".json"></label>
+    </div>
+    <p><button class="g" id="x_reset">Borrar datos de este viaje</button></p>
+  </div>`;
+}
+
+function drawCharts(){
+  if(typeof Chart==='undefined')return;
+  Object.values(charts).forEach(c=>c.destroy());charts={};
+  const t=T(),r=calc(t),tot=r.my||1;
+  const cats=CATS.filter(c=>r.cat[c]>0);
+  charts.pie=new Chart($('#cPie'),{type:'doughnut',
+    data:{labels:cats,datasets:[{data:cats.map(c=>r.cat[c]),backgroundColor:PAL}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'},
+      tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)} (${(c.raw/tot*100).toFixed(1)}%)`}}}}});
+  const dates=[...new Set(t.expenses.map(e=>e.date))].sort();
+  let acc=0;
+  const cum=dates.map(d=>{t.expenses.filter(e=>e.date===d).forEach(e=>acc+=conv(shareOf(e,t.me),e.cur,t));return +acc.toFixed(2);});
+  charts.line=new Chart($('#cLine'),{type:'line',
+    data:{labels:dates,datasets:[
+      {label:'Mi gasto acumulado ('+t.base+')',data:cum,borderColor:'#009999',backgroundColor:'#0099992a',fill:true,tension:.25},
+      {label:'Presupuesto',data:dates.map(()=>t.budget),borderColor:'#d64545',borderDash:[6,6],pointRadius:0}]},
+    options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true}}}});
+  charts.people=new Chart($('#cPeople'),{type:'bar',
+    data:{labels:t.people,datasets:[
+      {label:'Pagó ('+t.base+')',data:t.people.map(p=>r.paid[p]||0),backgroundColor:'#264653'},
+      {label:'Le corresponde ('+t.base+')',data:t.people.map(p=>r.owed[p]||0),backgroundColor:'#f4a261'}]},
+    options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true}}}});
+}
+
+function renderAll(){
+  document.querySelectorAll('header .trips button').forEach(b=>b.classList.toggle('on',b.dataset.trip===db.active));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===db.tab));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hide',s.id!==db.tab));
+  renderResumen();renderGastos();renderCuentas();renderAjustes();
+  if(db.tab==='graficos')drawCharts();
+}
+
+/* ---------- Modal ---------- */
+function openModal(e=null){
+  $('#modalBox').innerHTML=`
+    <div class="top"><h2 style="margin:0;font-size:18px">${e?'Editar gasto':'Nuevo gasto'}</h2>
+    <button class="ic" data-close title="Cerrar">&times;</button></div>${expenseForm(e)}`;
+  $('#modal').classList.remove('hide');
+  const f=$('#modalBox form');if(f)updateHint(f);
+  setTimeout(()=>{const i=$('#modalBox input[name=desc]');if(i)i.focus();},50);
+}
+function closeModal(){$('#modal').classList.add('hide');}
+
+/* ---------- Eventos ---------- */
+$('#btnAdd').addEventListener('click',()=>openModal());
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+document.addEventListener('input',e=>{const f=e.target.closest('form.fg');if(f)updateHint(f);});
+document.addEventListener('change',e=>{
+  const f=e.target.closest('form.fg');if(f)updateHint(f);
+  if(e.target.id==='x_imp'){
+    const file=e.target.files[0];if(!file)return;
+    const rd=new FileReader();
+    rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.trips)throw 0;db=d;db=loadDb();save();toast('Datos importados');}catch(err){alert('Archivo no válido.');}};
+    rd.readAsText(file);
+  }
+});
+
+document.addEventListener('click',e=>{
+  const tr=e.target.closest('[data-trip]');if(tr){db.active=tr.dataset.trip;return save();}
+  const tb=e.target.closest('[data-tab]');if(tb){db.tab=tb.dataset.tab;return save();}
+  const ed=e.target.closest('[data-edit-id]');
+  if(ed){const x=T().expenses.find(x=>x.id===ed.dataset.editId);if(x)openModal(x);return;}
+  if(e.target.closest('[data-cancel]'))return closeModal();
+  const d=e.target.closest('[data-del]');
+  if(d&&confirm('¿Eliminar este gasto?')){T().expenses=T().expenses.filter(x=>x.id!==d.dataset.del);toast('Gasto eliminado');return save();}
+  const rm=e.target.closest('[data-rmp]');
+  if(rm){
+    const p=rm.dataset.rmp,t=T();
+    if(t.expenses.some(x=>x.payer===p||x.among.includes(p)))return alert('Esa persona tiene gastos asociados. Borralos primero.');
+    t.people=t.people.filter(x=>x!==p);return save();
+  }
+  if(e.target.id==='s_save'){
+    const t=T();
+    t.name=$('#s_name').value.trim()||t.name;
+    t.budget=parseFloat($('#s_budget').value)||0;
+    t.base=$('#s_base').value;
+    t.me=$('#s_me').value;
+    const uyu=parseFloat($('#r_UYU').value),ars=parseFloat($('#r_ARS').value);
+    if(uyu>0)t.rates.UYU=uyu;
+    if(ars>0)t.rates.ARS=ars;
+    t.rates.USD=1;
+    toast('Ajustes guardados');return save();
+  }
+  if(e.target.id==='s_addp'){
+    const n=$('#s_newp').value.trim(),t=T();
+    if(!n)return;
+    if(t.people.includes(n))return alert('Ya existe esa persona.');
+    t.people.push(n);return save();
+  }
+  if(e.target.id==='x_exp'){
+    const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='presupuesto-vacaciones.json';a.click();return;
+  }
+  if(e.target.id==='x_reset'&&confirm('¿Borrar todos los datos de este viaje?')){
+    db.trips[db.active]=newTrip(T().name);return save();
+  }
+});
+document.addEventListener('submit',e=>{
+  const form=e.target;
+  if(!form.classList.contains('fg'))return;
+  e.preventDefault();
+  const f=new FormData(form),among=f.getAll('among');
+  if(!among.length)return alert('Elegí al menos una persona para repartir el gasto.');
+  const amount=parseFloat(f.get('amount'));
+  if(!(amount>0))return alert('El monto tiene que ser mayor a cero.');
+  const data={date:f.get('date'),cat:f.get('cat'),desc:f.get('desc').trim(),
+    amount:Math.round(amount*100)/100,cur:f.get('cur'),payer:f.get('payer'),among};
+  const t=T();
+  if(form.dataset.edit){
+    const x=t.expenses.find(x=>x.id===form.dataset.edit);
+    if(x)Object.assign(x,data);
+    toast('Gasto actualizado');
+  }else{
+    t.expenses.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),...data});
+    toast('Gasto agregado');
+  }
+  closeModal();
+  save();
+});
+renderAll();
+</script>
+</body>
+</html>
+<style>
+html,body{scrollbar-width:thin;scrollbar-color:var(--artifact-scrollbar-thumb,rgba(255,255,255,0.22)) transparent;}
+::-webkit-scrollbar{width:0.375rem;height:0.375rem;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--artifact-scrollbar-thumb,rgba(255,255,255,0.22));border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--artifact-scrollbar-thumb-hover,rgba(255,255,255,0.4));}
+</style>
+<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'theme') {
+    document.documentElement.style.cssText = e.data.vars;
+  }
+});
+</script>

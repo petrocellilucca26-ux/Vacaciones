@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj4KICA8cmVjdCB4PSIzNCIgeT0iODIiIHdpZHRoPSIxNzIiIGhlaWdodD0iMTIwIiByeD0iMTYiIGZpbGw9IiNDNkFDOEYiLz4KICA8cGF0aCBkPSJNOTAgODIgVjY0IFE5MCA1MCAxMDQgNTAgSDEzNiBRMTUwIDUwIDE1MCA2NCBWODIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0M2QUM4RiIgc3Ryb2tlLXdpZHRoPSIxMiIvPgogIDxyZWN0IHg9IjM0IiB5PSIxMjgiIHdpZHRoPSIxNzIiIGhlaWdodD0iNiIgZmlsbD0iIzFGMkUzMyIgb3BhY2l0eT0iLjM1Ii8+CiAgPGNpcmNsZSBjeD0iMTIwIiBjeT0iMTMxIiByPSIyMCIgZmlsbD0iI0Y1RjBFOCIgc3Ryb2tlPSIjMUYyRTMzIiBzdHJva2Utd2lkdGg9IjQiLz4KICA8dGV4dCB4PSIxMjAiIHk9IjEzOSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsc2VyaWYiIGZvbnQtc2l6ZT0iMjIiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxRjJFMzMiPiQ8L3RleHQ+Cjwvc3ZnPg==">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -29,6 +30,20 @@ body{margin:0;--bg:#F5F0E8;font-family:system-ui,-apple-system,"Segoe UI",Roboto
 button.add{background:var(--sun);color:var(--ink);border:0;padding:10px 16px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px;white-space:nowrap;box-shadow:0 6px 16px #0003;flex:0 0 auto}
 button.add:active{transform:scale(.97)}
 .trips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.gpage{position:fixed;inset:0;background:#F5F0E8;z-index:15;overflow:auto}
+.gbar{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#141B1E;color:#fff;position:sticky;top:0}
+.gbar h2{margin:0;font-size:18px}
+.gbody{max-width:640px;margin:0 auto;padding:16px}
+.burger{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff55;background:#ffffff14;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:0;flex:none}
+.burger span{display:block;width:18px;height:2px;background:#fff;border-radius:2px}
+#drawerBg{position:fixed;inset:0;background:#0A090880;z-index:19}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);background:#F5F0E8;z-index:20;overflow:auto;box-shadow:-10px 0 30px #0003;padding:18px;animation:slide .2s ease-out}
+@keyframes slide{from{transform:translateX(100%)}to{transform:none}}
+.dhead{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.dmenu{display:flex;flex-direction:column;gap:4px;margin-bottom:16px;background:#fff;border-radius:16px;padding:6px}
+.dmenu button{text-align:left;border:0;background:none;padding:12px 14px;border-radius:12px;font-size:15px;cursor:pointer;color:#0A0908;display:flex;justify-content:space-between}
+.dmenu button.on{background:#EAE0D5;font-weight:600}
+.dmenu button.danger{color:#8a2a1f}
 .avatar{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff99;background:#EAE0D5;color:#0A0908;font-weight:700;font-size:16px;cursor:pointer;padding:0;overflow:hidden}
 .trips button{background:#ffffff26;color:#fff;border:1px solid #ffffff66;padding:7px 14px;border-radius:999px;cursor:pointer;font-size:14px;backdrop-filter:blur(4px)}
 .trips button.on{background:#fff;color:var(--blue);border-color:#fff;font-weight:700}
@@ -124,7 +139,15 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
 <body>
 <div id="login" style="display:none;position:fixed;inset:0;z-index:999;background:#F5F0E8;align-items:center;justify-content:center;padding:20px">
   <div class="card" style="max-width:360px;width:100%">
-    <h2>Presupuesto de vacaciones</h2>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><svg width="34" height="34" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect x="34" y="82" width="172" height="120" rx="16" fill="#C6AC8F"/>
+  <path d="M90 82 V64 Q90 50 104 50 H136 Q150 50 150 64 V82" fill="none" stroke="#C6AC8F" stroke-width="12"/>
+  <rect x="34" y="128" width="172" height="6" fill="#1F2E33" opacity=".35"/>
+  <circle cx="120" cy="131" r="20" fill="#F5F0E8" stroke="#1F2E33" stroke-width="4"/>
+  <text x="120" y="139" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#1F2E33">$</text>
+</svg><h2 style="margin:0">Presupuesto de vacaciones</h2></div>
+    <button class="g" id="lg_google" style="width:100%;margin:8px 0 12px">Continuar con Google</button>
+    <p class="muted" style="text-align:center;margin:0 0 12px">o con tu email</p>
     <div class="seg"><button id="tabIn" class="on">Ingresar</button><button id="tabUp">Crear cuenta</button></div>
     <div id="fApodo" style="display:none;margin-top:12px"><label class="field">Apodo<input id="lg_apodo" maxlength="20"></label></div>
     <label class="field">Email<input id="lg_email" type="email" autocomplete="email"></label>
@@ -138,13 +161,19 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
   <div class="hwrap">
     <div class="htop">
       <div style="min-width:0">
-        <div class="kicker">Presupuesto de vacaciones</div>
+        <div class="kicker" style="display:flex;align-items:center;gap:8px"><svg width="22" height="22" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect x="34" y="82" width="172" height="120" rx="16" fill="#C6AC8F"/>
+  <path d="M90 82 V64 Q90 50 104 50 H136 Q150 50 150 64 V82" fill="none" stroke="#C6AC8F" stroke-width="12"/>
+  <rect x="34" y="128" width="172" height="6" fill="#1F2E33" opacity=".35"/>
+  <circle cx="120" cy="131" r="20" fill="#F5F0E8" stroke="#1F2E33" stroke-width="4"/>
+  <text x="120" y="139" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#1F2E33">$</text>
+</svg>Presupuesto de vacaciones</div>
         <h1 id="heroTitle" data-bud class="tap" title="Tocá para definir el presupuesto"></h1>
         <div class="hsub" id="heroSub"></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex:none">
         <button class="add" id="btnDest">Agregar destino</button>
-        <button class="avatar" id="btnProf" title="Perfil">?</button>
+        <button class="burger" id="btnMenu" aria-label="Menú"><span></span><span></span><span></span></button>
       </div>
     </div>
     <div class="trips" id="trips"></div>
@@ -155,14 +184,27 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
     <button data-tab="gastos">Gastos</button>
     <button data-tab="resumen">Resumen</button>
     <button data-tab="cuentas">Cuentas compartidas</button>
-    <button data-tab="ajustes">Ajustes</button>
   </nav>
   <section id="gastos"></section>
   <section id="resumen" class="hide"></section>
   <section id="cuentas" class="hide"></section>
-  <section id="ajustes" class="hide"></section>
 </main>
 <div class="modal hide" id="modal"><div class="box" id="modalBox"></div></div>
+<div id="pageGasto" class="gpage hide">
+  <div class="gbar"><button class="ic" id="pgBack" aria-label="Volver">&larr;</button><h2 id="pgTitle">Nuevo gasto</h2></div>
+  <div class="gbody" id="pgBody"></div>
+</div>
+<div id="drawerBg" class="hide"></div>
+<aside id="drawer" class="hide">
+  <div class="dhead"><div id="menuAv"></div><div style="min-width:0;flex:1"><b id="dName"></b><div class="muted" id="dMail" style="overflow-wrap:anywhere"></div></div><button class="ic" id="dClose" aria-label="Cerrar">&times;</button></div>
+  <div class="dmenu">
+    <button data-menu="perfil">Mi perfil <span>›</span></button>
+    <button data-menu="ajustes">Ajustes del destino <span>›</span></button>
+    <button data-menu="salir" class="danger">Cerrar sesión</button>
+  </div>
+  <section id="perfil" class="hide"></section>
+  <section id="ajustes" class="hide"></section>
+</aside>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -172,7 +214,7 @@ let online=false,starting=false,pushT=null,lastRemote='',userEmail='';
 const CATS=['Alojamiento','Comida','Transporte','Actividades','Compras','Otros'];
 const CURS=['USD','UYU','ARS'];
 const CUR_NAMES={USD:'Dólares (USD)',UYU:'Pesos uruguayos (UYU)',ARS:'Pesos argentinos (ARS)'};
-const TABS=['gastos','resumen','cuentas','ajustes'];
+const TABS=['gastos','resumen','cuentas'];
 const PAL=['#22353B','#5E503F','#C6AC8F','#0A0908','#8C7B66','#A39382'];
 // Cotizaciones de ejemplo: cuántas unidades equivale 1 USD. Actualizalas en Ajustes.
 const newTrip=(name,budget=0,base='USD')=>({name,base,rates:{USD:1,UYU:41.8,ARS:1650},budget,me:'Yo',people:['Yo'],expenses:[]});
@@ -265,7 +307,7 @@ function expenseForm(e=null){
     </div>
     <div class="actions">
       <button class="p" type="submit">${e?'Guardar cambios':'Agregar gasto'}</button>
-      ${e?'<button class="g" type="button" data-close>Cancelar</button>':''}
+      ${e?'<button class="g" type="button" data-pgback>Cancelar</button>':''}
     </div>
   </form>`;
 }
@@ -324,7 +366,7 @@ function renderHero(){
   const hero=$('#hero');
   hero.style.backgroundImage='';
   $('#heroTitle').textContent=`${t.name} `;
-  $('#heroSub').innerHTML=`<span class="badge" style="background:${st.color}">${st.txt}</span>`;
+  $('#heroSub').innerHTML='';
   $('#trips').innerHTML=Object.entries(db.trips).map(([id,x])=>
     `<button data-trip="${id}" class="${id===db.active?'on':''}">${esc(x.name)}</button>`).join('');
 }
@@ -333,7 +375,7 @@ function renderGastos(){
   const t=T();
   const list=[...t.expenses].sort((a,b)=>b.date.localeCompare(a.date));
   $('#gastos').innerHTML=`
-  <div class="card"><h2>Nuevo gasto</h2>${expenseForm()}</div>
+  <div class="card"><button class="p" id="btnNuevoGasto" style="width:100%">+ Agregar gasto</button></div>
   <div class="card"><h2>Gastos cargados <span class="muted">(${t.expenses.length})</span></h2>
     ${list.length?list.map(e=>`
       <div class="exp">
@@ -418,9 +460,9 @@ function renderCuentas(){
   </div>`;
 }
 
-function renderAjustes(){
+function ajustesHtml(){
   const t=T();
-  $('#ajustes').innerHTML=`
+  return `
   <div class="card"><h2>Destino: ${esc(t.name)}</h2>
     <div class="form-grid">
       <label class="field">Nombre<input id="s_name" value="${esc(t.name)}"></label>
@@ -435,7 +477,6 @@ function renderAjustes(){
     <div class="settle"><span>1 USD equivale a ARS (oficial, venta)</span><b>${num(t.rates.ARS)}</b></div>
     <p class="muted">${db.rateInfo?`Última actualización: ${new Date(db.rateInfo.when).toLocaleString('es-AR')}`:'Cargando cotización…'}</p>
   </div>
-  <div class="card"><h2>Cuenta</h2><div class="actions"><button class="g" id="btnOut">Cerrar sesión</button></div></div>
   <div class="card"><h2>Personas del viaje</h2>
     <div class="form-grid"><label class="field span2">Agregar persona<input id="s_newp" placeholder="Nombre"></label></div>
     <div class="actions"><button class="g" id="s_addp">Agregar persona</button></div>
@@ -488,13 +529,24 @@ function drawCharts(){
 }
 
 function renderAll(){
+  if(db.tab==='ajustes')db.tab='gastos';
   renderHero();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===db.tab));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hide',s.id!==db.tab));
   destroyCharts();
-  renderGastos();renderResumen();renderCuentas();renderAjustes();
+  renderGastos();renderResumen();renderCuentas();if(!$('#ajustes').classList.contains('hide'))$('#ajustes').innerHTML=ajustesHtml();
   if(db.tab==='resumen'||db.tab==='cuentas')drawCharts();
 }
+
+/* ---------- Página de gasto ---------- */
+function openGastoPage(e=null){
+  $('#pgTitle').textContent=e?'Editar gasto':'Nuevo gasto';
+  $('#pgBody').innerHTML=`<div class="card">${expenseForm(e)}</div>`;
+  $('#pageGasto').classList.remove('hide');
+  $('#pageGasto').scrollTop=0;
+  const f=$('#pgBody form.fg');if(f)updateHint(f);
+}
+function closeGastoPage(){$('#pageGasto').classList.add('hide');$('#pgBody').innerHTML='';}
 
 /* ---------- Modal ---------- */
 function openModal(title,body){
@@ -522,14 +574,18 @@ document.addEventListener('change',e=>{
 
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-bud]'))return openModal('Presupuesto de referencia',budForm());
-  if(e.target.closest('#btnProf'))return openProfile();
+  if(e.target.closest('#btnMenu'))return openDrawer('perfil');
+  if(e.target.closest('#dClose')||e.target.id==='drawerBg')return closeDrawer();
+  const mn=e.target.closest('[data-menu]');
+  if(mn){if(mn.dataset.menu==='salir'){SB.auth.signOut().then(()=>location.reload());return;}return showSec(mn.dataset.menu);}
   if(e.target.closest('#pf_save'))return profileSave();
-  if(e.target.closest('#btnOut')){SB.auth.signOut().then(()=>location.reload());return;}
   const vc=e.target.closest('[data-vcur]');if(vc){db.viewCur=vc.dataset.vcur;return save();}
-  const tr=e.target.closest('[data-trip]');if(tr){db.active=tr.dataset.trip;db.tab='ajustes';return save();}
+  const tr=e.target.closest('[data-trip]');if(tr){db.active=tr.dataset.trip;return save();}
   const tb=e.target.closest('[data-tab]');if(tb){db.tab=tb.dataset.tab;return save();}
+  if(e.target.closest('#btnNuevoGasto'))return openGastoPage();
+  if(e.target.closest('#pgBack')||e.target.closest('[data-pgback]'))return closeGastoPage();
   const ed=e.target.closest('[data-edit-id]');
-  if(ed){const x=T().expenses.find(x=>x.id===ed.dataset.editId);if(x)openModal('Editar gasto',expenseForm(x));return;}
+  if(ed){const x=T().expenses.find(x=>x.id===ed.dataset.editId);if(x)openGastoPage(x);return;}
   const d=e.target.closest('[data-del]');
   if(d){
     const x=T().expenses.find(x=>x.id===d.dataset.del);
@@ -617,10 +673,11 @@ document.addEventListener('submit',e=>{
   if(form.dataset.edit){
     const x=t.expenses.find(x=>x.id===form.dataset.edit);
     if(x)Object.assign(x,data);
-    closeModal();
+    closeGastoPage();
     toast('Gasto actualizado');
   }else{
     t.expenses.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),...data});
+    closeGastoPage();
     toast('Gasto agregado');
   }
   save();
@@ -712,11 +769,12 @@ async function initAuth(){
   $('#tabUp').onclick=()=>setLoginMode('up');
   $('#lg_btn').onclick=loginSubmit;
   $('#lg_forgot').onclick=forgotPass;
+  $('#lg_google').onclick=async()=>{const {error}=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('#lg_msg').textContent='Error: '+error.message;};
   setLoginMode('in');
   const {data:{session}}=await SB.auth.getSession();
   if(session)await startApp(session.user);else showLogin();
   SB.auth.onAuthStateChange((ev,s)=>{
-    if(ev==='PASSWORD_RECOVERY'){recovery=true;if(online)openProfile();}
+    if(ev==='PASSWORD_RECOVERY'){recovery=true;if(online)openDrawer('perfil');}
     if(ev==='SIGNED_IN'&&s&&!online&&!starting)startApp(s.user);
   });
 }
@@ -725,15 +783,27 @@ function avatarHtml(px){
     ?`<img src="${profile.avatar_url}" alt="" style="width:${px}px;height:${px}px;border-radius:50%;object-fit:cover">`
     :`<span style="display:inline-flex;align-items:center;justify-content:center;width:${px}px;height:${px}px;border-radius:50%;background:#EAE0D5;color:#0A0908;font-weight:700;font-size:${Math.round(px*0.4)}px">${esc((profile.apodo||userEmail||'?').charAt(0).toUpperCase())}</span>`;
 }
-function renderAvatar(){$('#btnProf').innerHTML=avatarHtml(38);}
-function openProfile(){
-  openModal('Tu perfil',`
-  <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${avatarHtml(80)}<div><b>${esc(profile.apodo)}</b><div class="muted">${esc(userEmail)}</div></div></div>
+function renderAvatar(){
+  $('#menuAv').innerHTML=avatarHtml(56);
+  $('#dName').textContent=profile.apodo||'';
+  $('#dMail').textContent=userEmail||'';
+}
+function openDrawer(sec){$('#drawer').classList.remove('hide');$('#drawerBg').classList.remove('hide');showSec(sec||'perfil');}
+function closeDrawer(){$('#drawer').classList.add('hide');$('#drawerBg').classList.add('hide');}
+function showSec(s){
+  if(s==='perfil')renderPerfil();
+  if(s==='ajustes')$('#ajustes').innerHTML=ajustesHtml();
+  document.querySelectorAll('.dmenu [data-menu]').forEach(b=>b.classList.toggle('on',b.dataset.menu===s));
+  $('#perfil').classList.toggle('hide',s!=='perfil');
+  $('#ajustes').classList.toggle('hide',s!=='ajustes');
+}
+function renderPerfil(){
+  $('#perfil').innerHTML=`<div class="card"><h2>Mi perfil</h2>
   <label class="field">Apodo<input id="pf_apodo" maxlength="20" value="${esc(profile.apodo)}"></label>
   <label class="field">Foto de perfil<input id="pf_foto" type="file" accept="image/*"></label>
   <label class="field">Nueva contraseña (opcional)<input id="pf_pass" type="password" minlength="6" autocomplete="new-password"></label>
-  <div class="actions"><button class="p" id="pf_save">Guardar</button><button class="g" id="btnOut">Cerrar sesión</button></div>
-  <p class="muted" id="pf_msg"></p>`);
+  <div class="actions"><button class="p" id="pf_save">Guardar</button></div>
+  <p class="muted" id="pf_msg"></p></div>`;
 }
 async function profileSave(){
   const msg=$('#pf_msg');
@@ -753,7 +823,7 @@ async function profileSave(){
   const {error}=await SB.from('miembros').update({apodo,avatar_url:avatar}).eq('user_id',authUser.id);
   if(error)return msg.textContent='Error: '+error.message;
   if(np){const {error:pe}=await SB.auth.updateUser({password:np});if(pe)return msg.textContent='Error con la contraseña: '+pe.message;}
-  profile={apodo,avatar_url:avatar};renderAvatar();closeModal();toast('Perfil guardado');
+  profile={apodo,avatar_url:avatar};renderAvatar();msg.textContent='Perfil guardado';toast('Perfil guardado');
 }
 async function startApp(user){
   starting=true;
@@ -762,14 +832,15 @@ async function startApp(user){
   const {data:row,error}=await SB.from('presupuesto').select('data,updated_at').eq('id','grupo').single();
   if(error){starting=false;return showLogin('No pude leer los datos: '+error.message);}
   online=true;authUser=user;userEmail=user.email||'';
-  profile={apodo:mem.apodo||user.user_metadata?.apodo||userEmail.split('@')[0],avatar_url:mem.avatar_url||''};
-  if(!mem.apodo&&user.user_metadata?.apodo)await SB.from('miembros').update({apodo:profile.apodo}).eq('user_id',user.id);
+  const sugerido=user.user_metadata?.apodo||user.user_metadata?.full_name||userEmail.split('@')[0];
+  profile={apodo:mem.apodo||sugerido,avatar_url:mem.avatar_url||user.user_metadata?.avatar_url||''};
+  if(!mem.apodo)await SB.from('miembros').update({apodo:profile.apodo}).eq('user_id',user.id);
   renderAvatar();
   $('#login').style.display='none';
   if(row.data&&Object.keys(row.data).length){db=normDb(row.data);lastRemote=row.updated_at;localStorage.setItem(KEY,JSON.stringify(db));}
   else{await pushNow();}
   renderAll();
-  if(recovery){recovery=false;openProfile();}
+  if(recovery){recovery=false;openDrawer('perfil');}
   autoRates();
   setInterval(autoRates,30*60*1000);
   setInterval(pullRemote,60*1000);

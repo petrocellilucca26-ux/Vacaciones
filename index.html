@@ -29,7 +29,7 @@ body{margin:0;--bg:#F5F0E8;font-family:system-ui,-apple-system,"Segoe UI",Roboto
 button.add{background:var(--sun);color:var(--ink);border:0;padding:10px 16px;border-radius:999px;cursor:pointer;font-weight:800;font-size:14px;white-space:nowrap;box-shadow:0 6px 16px #0003;flex:0 0 auto}
 button.add:active{transform:scale(.97)}
 .trips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.avatar{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff99;background:#EAE0D5;color:#0A0908;font-weight:700;font-size:16px;cursor:pointer;padding:0}
+.avatar{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff99;background:#EAE0D5;color:#0A0908;font-weight:700;font-size:16px;cursor:pointer;padding:0;overflow:hidden}
 .trips button{background:#ffffff26;color:#fff;border:1px solid #ffffff66;padding:7px 14px;border-radius:999px;cursor:pointer;font-size:14px;backdrop-filter:blur(4px)}
 .trips button.on{background:#fff;color:var(--blue);border-color:#fff;font-weight:700}
 main{padding:16px;max-width:1100px;margin:-28px auto 0;position:relative;z-index:2}
@@ -125,9 +125,12 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
 <div id="login" style="display:none;position:fixed;inset:0;z-index:999;background:#F5F0E8;align-items:center;justify-content:center;padding:20px">
   <div class="card" style="max-width:360px;width:100%">
     <h2>Presupuesto de vacaciones</h2>
-    <p class="muted">Ingresá con tu email. Te llega un link para entrar. El grupo admite hasta 10 personas.</p>
+    <div class="seg"><button id="tabIn" class="on">Ingresar</button><button id="tabUp">Crear cuenta</button></div>
+    <div id="fApodo" style="display:none;margin-top:12px"><label class="field">Apodo<input id="lg_apodo" maxlength="20"></label></div>
     <label class="field">Email<input id="lg_email" type="email" autocomplete="email"></label>
-    <div class="actions"><button id="lg_btn">Enviarme el link</button></div>
+    <label class="field">Contraseña<input id="lg_pass" type="password" minlength="6" autocomplete="current-password"></label>
+    <div class="actions"><button id="lg_btn">Ingresar</button></div>
+    <p class="muted"><a href="#" id="lg_forgot">Olvidé mi contraseña</a></p>
     <p class="muted" id="lg_msg"></p>
   </div>
 </div>
@@ -443,6 +446,8 @@ function renderAjustes(){
     <p class="muted">Los datos se guardan en este navegador. Exportá un JSON para respaldarlos o pasarlos a otro equipo.</p>
     <div class="actions">
       <button class="g" id="x_exp">Exportar JSON</button>
+      <button class="g" id="x_csv_g">Gastos para Excel / Sheets</button>
+      <button class="g" id="x_csv_r">Resumen para Excel / Sheets</button>
       <label class="g" style="cursor:pointer">Importar JSON<input type="file" id="x_imp" accept=".json" style="display:none"></label>
     </div>
   </div>
@@ -517,7 +522,8 @@ document.addEventListener('change',e=>{
 
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-bud]'))return openModal('Presupuesto de referencia',budForm());
-  if(e.target.closest('#btnProf'))return openModal('Tu perfil',`<p><b>Email:</b> ${esc(userEmail)}</p><p class="muted">Grupo de hasta 10 personas. Los datos se guardan en la nube y se comparten con el grupo.</p><div class="actions"><button class="g" id="btnOut">Cerrar sesión</button></div>`);
+  if(e.target.closest('#btnProf'))return openProfile();
+  if(e.target.closest('#pf_save'))return profileSave();
   if(e.target.closest('#btnOut')){SB.auth.signOut().then(()=>location.reload());return;}
   const vc=e.target.closest('[data-vcur]');if(vc){db.viewCur=vc.dataset.vcur;return save();}
   const tr=e.target.closest('[data-trip]');if(tr){db.active=tr.dataset.trip;db.tab='ajustes';return save();}
@@ -551,6 +557,8 @@ document.addEventListener('click',e=>{
     if(t.people.includes(n))return alert('Ya existe esa persona.');
     t.people.push(n);return save();
   }
+  if(e.target.id==='x_csv_g'){exportGastos();return;}
+  if(e.target.id==='x_csv_r'){exportResumen();return;}
   if(e.target.id==='x_exp'){
     const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);
@@ -636,32 +644,132 @@ async function autoRates(){
   }
 }
 renderAll();
+/* ---------- Exportar a CSV (Excel / Google Sheets) ---------- */
+const csvCell=v=>{v=v==null?'':String(v);return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+const csvNum=n=>(Math.round((+n||0)*100)/100).toFixed(2).replace('.',',');
+function downloadCsv(name,rows){
+  const txt='\uFEFF'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));
+  a.download=name;a.click();
+}
+function exportGastos(){
+  const rows=[['Destino','Fecha','Categoría','Descripción','Monto','Moneda','Pagó','Entre','Moneda del destino','Mi parte','Equivale en USD','Equivale en UYU','Equivale en ARS']];
+  Object.values(db.trips).forEach(t=>{
+    [...t.expenses].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(e=>{
+      const eq=c=>csvNum(e.amount/t.rates[e.cur]*t.rates[c]);
+      rows.push([t.name,e.date,e.cat,e.desc,csvNum(e.amount),e.cur,e.payer,e.among.join(', '),t.base,
+        csvNum(conv(shareOf(e,t.me),e.cur,t)),eq('USD'),eq('UYU'),eq('ARS')]);
+    });
+  });
+  downloadCsv('gastos-vacaciones.csv',rows);
+}
+function exportResumen(){
+  const rows=[['Destino','Moneda del destino','Presupuesto','Total del grupo','Mi parte gastada','Diferencia con presupuesto','Persona','Pagó','Le corresponde','Saldo']];
+  Object.values(db.trips).forEach(t=>{
+    const r=calc(t);
+    t.people.forEach(p=>{
+      rows.push([t.name,t.base,csvNum(t.budget),csvNum(r.group),csvNum(r.my),
+        t.budget>0?csvNum(t.budget-r.my):'',p,csvNum(r.paid[p]),csvNum(r.owed[p]),csvNum((r.paid[p]||0)-(r.owed[p]||0))]);
+    });
+  });
+  downloadCsv('resumen-vacaciones.csv',rows);
+}
 /* ---------- Sincronización con Supabase ---------- */
 function showLogin(msg){$('#login').style.display='flex';if(msg)$('#lg_msg').textContent=msg;}
-async function sendLink(){
+let loginMode='in',authUser=null,profile={apodo:'',avatar_url:''},recovery=false;
+function setLoginMode(m){
+  loginMode=m;
+  $('#tabIn').classList.toggle('on',m==='in');$('#tabUp').classList.toggle('on',m==='up');
+  $('#fApodo').style.display=m==='up'?'block':'none';
+  $('#lg_btn').textContent=m==='up'?'Crear cuenta':'Ingresar';
+  $('#lg_msg').textContent='';
+}
+async function loginSubmit(){
+  const email=$('#lg_email').value.trim(),pass=$('#lg_pass').value,msg=$('#lg_msg');
+  if(!email||pass.length<6)return msg.textContent='Poné un email y una contraseña de al menos 6 caracteres.';
+  if(loginMode==='up'){
+    const apodo=$('#lg_apodo').value.trim();
+    if(!apodo)return msg.textContent='Elegí un apodo.';
+    const {data,error}=await SB.auth.signUp({email,password:pass,options:{data:{apodo}}});
+    if(error)return msg.textContent=error.message.includes('grupo_lleno')?'El grupo ya tiene 10 personas.':'Error: '+error.message;
+    if(data.session)return startApp(data.session.user);
+    return msg.textContent='Listo. Te mandamos un mail para confirmar la cuenta. Después volvé acá y entrá con tu email y contraseña.';
+  }
+  const {data,error}=await SB.auth.signInWithPassword({email,password:pass});
+  if(error)return msg.textContent=error.message.includes('Invalid login')?'Email o contraseña incorrectos.':'Error: '+error.message;
+  startApp(data.user);
+}
+async function forgotPass(e){
+  e.preventDefault();
   const email=$('#lg_email').value.trim();
-  if(!email)return;
-  const {error}=await SB.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
-  $('#lg_msg').textContent=error?'Error: '+error.message:'Listo: revisá tu mail y abrí el link desde este mismo dispositivo.';
+  if(!email)return $('#lg_msg').textContent='Escribí tu email primero.';
+  const {error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('#lg_msg').textContent=error?'Error: '+error.message:'Te mandamos un link para crear o cambiar tu contraseña.';
 }
 async function initAuth(){
-  $('#lg_btn').onclick=sendLink;
+  $('#tabIn').onclick=()=>setLoginMode('in');
+  $('#tabUp').onclick=()=>setLoginMode('up');
+  $('#lg_btn').onclick=loginSubmit;
+  $('#lg_forgot').onclick=forgotPass;
+  setLoginMode('in');
   const {data:{session}}=await SB.auth.getSession();
   if(session)await startApp(session.user);else showLogin();
-  SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&!online&&!starting)startApp(s.user);});
+  SB.auth.onAuthStateChange((ev,s)=>{
+    if(ev==='PASSWORD_RECOVERY'){recovery=true;if(online)openProfile();}
+    if(ev==='SIGNED_IN'&&s&&!online&&!starting)startApp(s.user);
+  });
+}
+function avatarHtml(px){
+  return profile.avatar_url
+    ?`<img src="${profile.avatar_url}" alt="" style="width:${px}px;height:${px}px;border-radius:50%;object-fit:cover">`
+    :`<span style="display:inline-flex;align-items:center;justify-content:center;width:${px}px;height:${px}px;border-radius:50%;background:#EAE0D5;color:#0A0908;font-weight:700;font-size:${Math.round(px*0.4)}px">${esc((profile.apodo||userEmail||'?').charAt(0).toUpperCase())}</span>`;
+}
+function renderAvatar(){$('#btnProf').innerHTML=avatarHtml(38);}
+function openProfile(){
+  openModal('Tu perfil',`
+  <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${avatarHtml(80)}<div><b>${esc(profile.apodo)}</b><div class="muted">${esc(userEmail)}</div></div></div>
+  <label class="field">Apodo<input id="pf_apodo" maxlength="20" value="${esc(profile.apodo)}"></label>
+  <label class="field">Foto de perfil<input id="pf_foto" type="file" accept="image/*"></label>
+  <label class="field">Nueva contraseña (opcional)<input id="pf_pass" type="password" minlength="6" autocomplete="new-password"></label>
+  <div class="actions"><button class="p" id="pf_save">Guardar</button><button class="g" id="btnOut">Cerrar sesión</button></div>
+  <p class="muted" id="pf_msg"></p>`);
+}
+async function profileSave(){
+  const msg=$('#pf_msg');
+  const apodo=$('#pf_apodo').value.trim(),np=$('#pf_pass').value,f=$('#pf_foto').files[0];
+  if(!apodo)return msg.textContent='El apodo no puede estar vacío.';
+  if(np&&np.length<6)return msg.textContent='La contraseña debe tener al menos 6 caracteres.';
+  msg.textContent='Guardando…';
+  let avatar=profile.avatar_url;
+  if(f){
+    if(f.size>2*1024*1024)return msg.textContent='La foto pesa más de 2 MB.';
+    const ext=(f.name.split('.').pop()||'jpg').toLowerCase();
+    const path=`${authUser.id}/avatar-${Date.now()}.${ext}`;
+    const {error:upErr}=await SB.storage.from('avatars').upload(path,f,{upsert:true,contentType:f.type});
+    if(upErr)return msg.textContent='No pude subir la foto: '+upErr.message;
+    avatar=SB.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+  const {error}=await SB.from('miembros').update({apodo,avatar_url:avatar}).eq('user_id',authUser.id);
+  if(error)return msg.textContent='Error: '+error.message;
+  if(np){const {error:pe}=await SB.auth.updateUser({password:np});if(pe)return msg.textContent='Error con la contraseña: '+pe.message;}
+  profile={apodo,avatar_url:avatar};renderAvatar();closeModal();toast('Perfil guardado');
 }
 async function startApp(user){
   starting=true;
-  const {data:mem}=await SB.from('miembros').select('user_id').eq('user_id',user.id).maybeSingle();
+  const {data:mem}=await SB.from('miembros').select('user_id,apodo,avatar_url').eq('user_id',user.id).maybeSingle();
   if(!mem){await SB.auth.signOut();starting=false;return showLogin('El grupo ya tiene 10 personas. No hay lugar para tu cuenta.');}
   const {data:row,error}=await SB.from('presupuesto').select('data,updated_at').eq('id','grupo').single();
   if(error){starting=false;return showLogin('No pude leer los datos: '+error.message);}
-  online=true;userEmail=user.email||'';
-  $('#btnProf').textContent=(userEmail.charAt(0)||'?').toUpperCase();
+  online=true;authUser=user;userEmail=user.email||'';
+  profile={apodo:mem.apodo||user.user_metadata?.apodo||userEmail.split('@')[0],avatar_url:mem.avatar_url||''};
+  if(!mem.apodo&&user.user_metadata?.apodo)await SB.from('miembros').update({apodo:profile.apodo}).eq('user_id',user.id);
+  renderAvatar();
   $('#login').style.display='none';
   if(row.data&&Object.keys(row.data).length){db=normDb(row.data);lastRemote=row.updated_at;localStorage.setItem(KEY,JSON.stringify(db));}
   else{await pushNow();}
   renderAll();
+  if(recovery){recovery=false;openProfile();}
   autoRates();
   setInterval(autoRates,30*60*1000);
   setInterval(pullRemote,60*1000);

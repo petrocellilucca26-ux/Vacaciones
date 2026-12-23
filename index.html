@@ -244,7 +244,7 @@ function normDb(d){
   Object.values(d.trips).forEach(t=>{
     if(!t.base)t.base='USD';
     if(!t.rates)t.rates={USD:1,UYU:40,ARS:1200};
-    if(!t.people)t.people=[t.me||'Yo'];
+    if(!t.people)t.people=[meOf(t)||'Yo'];
     if(!t.expenses)t.expenses=[];
     t.expenses.forEach(e=>{if(!e.cur)e.cur='USD';});
   });
@@ -270,6 +270,28 @@ const num=n=>(Math.round(n*100)/100).toLocaleString('es-AR',{minimumFractionDigi
 const fmt=(n,cur)=>`${num(n)} ${cur||T().base}`;
 const conv=(a,cur,t=T())=>a/t.rates[cur]*t.rates[t.base];
 const shareOf=(e,p)=>e.among.includes(p)?e.amount/e.among.length:0;
+var profile={apodo:'',avatar_url:''};
+// "Yo" = apodo de la cuenta logueada (cada uno ve su propio apodo como persona "yo")
+const meOf=t=>profile.apodo||t.me||'Yo';
+function renameP(t,from,to){
+  t.expenses.forEach(e=>{if(e.payer===from)e.payer=to;e.among=[...new Set(e.among.map(x=>x===from?to:x))];});
+  t.people=[...new Set(t.people.map(x=>x===from?to:x))];
+}
+function renameAll(from,to){Object.values(db.trips).forEach(t=>renameP(t,from,to));}
+function syncPeople(){
+  const me=profile.apodo;if(!me)return;
+  Object.values(db.trips).forEach(t=>{
+    if(!t.people)t.people=[];
+    if(t.people.includes('Yo')&&!t.people.includes(me))renameP(t,'Yo',me);
+    if(!t.people.includes(me))t.people.push(me);
+    t.me=me;
+  });
+}
+async function loadMemberNames(){
+  const {data,error}=await SB.from('miembros').select('apodo');
+  if(error||!data)return;
+  Object.values(db.trips).forEach(t=>data.forEach(m=>{if(m.apodo&&!t.people.includes(m.apodo))t.people.push(m.apodo);}));
+}
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),1800);}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){toast('No se pudo guardar en este navegador');}renderAll();queuePush();}
@@ -281,7 +303,7 @@ function calc(t){
     const total=conv(e.amount,e.cur,t);
     r.group+=total; r.byCur[e.cur]+=e.amount;
     r.paid[e.payer]=(r.paid[e.payer]||0)+total;
-    const my=conv(shareOf(e,t.me),e.cur,t);
+    const my=conv(shareOf(e,meOf(t)),e.cur,t);
     r.my+=my; r.cat[e.cat]=(r.cat[e.cat]||0)+my;
     e.among.forEach(p=>{r.owed[p]=(r.owed[p]||0)+total/e.among.length;});
   });
@@ -305,7 +327,7 @@ function settle(t,r){
 /* ---------- Formularios ---------- */
 function expenseForm(e=null){
   const t=T();
-  const v=e||{date:today(),cat:'Comida',desc:'',amount:'',cur:t.base,payer:t.me,among:t.people};
+  const v=e||{date:today(),cat:'Comida',desc:'',amount:'',cur:t.base,payer:meOf(t),among:t.people};
   return `
   <form novalidate class="fg" ${e?`data-edit="${e.id}"`:''}>
     <div class="form-grid">
@@ -402,7 +424,7 @@ function renderGastos(){
           <div class="amt">
             <b>${fmt(e.amount,e.cur)}</b>
             ${e.cur===t.base?'':`<div class="sub">≈ ${fmt(conv(e.amount,e.cur),t.base)}</div>`}
-            <div class="sub">Mi parte: ${fmt(conv(shareOf(e,t.me),e.cur))}</div>
+            <div class="sub">Mi parte: ${fmt(conv(shareOf(e,meOf(t)),e.cur))}</div>
           </div>
         </div>
         <div class="acts">
@@ -468,7 +490,7 @@ function renderCuentas(){
     <div class="tblwrap"><table>
       <tr><th>Persona</th><th>Pagó</th><th>Le corresponde</th><th>Saldo</th></tr>
       ${t.people.map(p=>{const b=(r.paid[p]||0)-(r.owed[p]||0);
-        return `<tr><td>${esc(p)}${p===t.me?' <span class="tag">yo</span>':''}</td>
+        return `<tr><td>${esc(p)}${p===meOf(t)?' <span class="tag">yo</span>':''}</td>
         <td>${fmt(r.paid[p]||0)}</td><td>${fmt(r.owed[p]||0)}</td>
         <td class="${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Le deben ':b<-0.005?'Debe ':''}${fmt(Math.abs(b))}</td></tr>`}).join('')}
     </table></div>
@@ -483,7 +505,6 @@ function ajustesHtml(){
       <label class="field">Nombre<input id="s_name" value="${esc(t.name)}"></label>
       <label class="field">Presupuesto total (en ${t.base})<input id="s_budget" type="text" inputmode="decimal" min="0" step="0.01" value="${t.budget}"></label>
       <label class="field">Moneda principal<select id="s_base">${CURS.map(c=>`<option value="${c}" ${c===t.base?'selected':''}>${CUR_NAMES[c]}</option>`).join('')}</select></label>
-      <label class="field">Yo soy<select id="s_me">${t.people.map(p=>`<option ${p===t.me?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
     </div>
   </div>
   <div class="card"><h2>Cotización automática</h2>
@@ -495,7 +516,7 @@ function ajustesHtml(){
   <div class="card"><h2>Personas del viaje</h2>
     <div class="form-grid"><label class="field span2">Agregar persona<input id="s_newp" placeholder="Nombre"></label></div>
     <div class="actions"><button class="g" id="s_addp">Agregar persona</button></div>
-    <ul style="padding-left:18px;margin-top:14px">${t.people.map(p=>`<li style="margin:8px 0">${esc(p)} ${p!==t.me?`<button class="sm danger" data-rmp="${esc(p)}">Quitar</button>`:'<span class="tag">yo</span>'}</li>`).join('')}</ul>
+    <ul style="padding-left:18px;margin-top:14px">${t.people.map(p=>`<li style="margin:8px 0">${esc(p)} ${p!==meOf(t)?`<button class="sm danger" data-rmp="${esc(p)}">Quitar</button>`:'<span class="tag">yo</span>'}</li>`).join('')}</ul>
   </div>
   <p class="muted" style="text-align:center">Presupuesto de vacaciones · v3.4</p>
   <div class="card"><h2>Copia de seguridad</h2>
@@ -526,7 +547,7 @@ function drawCharts(){
       tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw,vcur())} (${(c.raw/(tot*vk())*100).toFixed(1)}%)`}}}}});
   const dates=[...new Set(t.expenses.map(e=>e.date))].sort();
   let acc=0;
-  const cum=dates.map(d=>{t.expenses.filter(e=>e.date===d).forEach(e=>acc+=conv(shareOf(e,t.me),e.cur,t));return +(acc*vk()).toFixed(2);});
+  const cum=dates.map(d=>{t.expenses.filter(e=>e.date===d).forEach(e=>acc+=conv(shareOf(e,meOf(t)),e.cur,t));return +(acc*vk()).toFixed(2);});
   charts.line=new Chart($('#cLine'),{type:'line',
     data:{labels:dates,datasets:[
       {label:'Mi gasto acumulado ('+vcur()+')',data:cum,borderColor:'#C6AC8F',backgroundColor:'#C6AC8F26',fill:true,tension:.3},
@@ -621,7 +642,6 @@ document.addEventListener('click',e=>{
     t.name=$('#s_name').value.trim()||t.name;
     t.budget=parseNum($('#s_budget').value)||0;
     t.base=$('#s_base').value;
-    t.me=$('#s_me').value;
     t.rates.USD=1;
     toast('Ajustes guardados');return save();
   }
@@ -639,7 +659,7 @@ document.addEventListener('click',e=>{
     a.download='presupuesto-vacaciones.json';a.click();return;
   }
   if(e.target.id==='x_reset'&&confirm('¿Borrar todos los gastos de este destino?')){
-    const t=T();t.expenses=[];t.people=[t.me];return save();
+    const t=T();t.expenses=[];t.people=[meOf(t)];return save();
   }
   if(e.target.id==='x_deltrip'){
     if(Object.keys(db.trips).length<=1)return alert('Tiene que quedar al menos un destino.');
@@ -734,7 +754,7 @@ function exportGastos(){
     [...t.expenses].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(e=>{
       const eq=c=>csvNum(e.amount/t.rates[e.cur]*t.rates[c]);
       rows.push([t.name,e.date,e.cat,e.desc,csvNum(e.amount),e.cur,e.payer,e.among.join(', '),t.base,
-        csvNum(conv(shareOf(e,t.me),e.cur,t)),eq('USD'),eq('UYU'),eq('ARS')]);
+        csvNum(conv(shareOf(e,meOf(t)),e.cur,t)),eq('USD'),eq('UYU'),eq('ARS')]);
     });
   });
   downloadCsv('gastos-vacaciones.csv',rows);
@@ -760,7 +780,7 @@ const AVATARS=[
   {id:'panda',label:'Panda',url:'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjM1JSIgcj0iNzUlIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM1RTUwM0YiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyRTI2MUQiLz48L3JhZGlhbEdyYWRpZW50PjxyYWRpYWxHcmFkaWVudCBpZD0icGYiIGN4PSI0MCUiIGN5PSIzMCUiIHI9Ijc1JSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZGRkZGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRDZEMkNCIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPjxjaXJjbGUgY3g9IjI2IiBjeT0iMjgiIHI9IjEwIiBmaWxsPSIjMUIxNDEwIi8+PGNpcmNsZSBjeD0iNzAiIGN5PSIyOCIgcj0iMTAiIGZpbGw9IiMxQjE0MTAiLz48ZWxsaXBzZSBjeD0iNDgiIGN5PSI1NCIgcng9IjI4IiByeT0iMjUiIGZpbGw9InVybCgjcGYpIi8+PGVsbGlwc2UgY3g9IjM2IiBjeT0iNDgiIHJ4PSI5IiByeT0iOCIgZmlsbD0iIzFCMTQxMCIgdHJhbnNmb3JtPSJyb3RhdGUoLTIwIDM2IDQ4KSIvPjxlbGxpcHNlIGN4PSI2MCIgY3k9IjQ4IiByeD0iOSIgcnk9IjgiIGZpbGw9IiMxQjE0MTAiIHRyYW5zZm9ybT0icm90YXRlKDIwIDYwIDQ4KSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iNDciIHI9IjMiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSI2MCIgY3k9IjQ3IiByPSIzIiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMzYuOCIgY3k9IjQ2LjIiIHI9IjEuMiIgZmlsbD0iIzFCMTQxMCIvPjxjaXJjbGUgY3g9IjYwLjgiIGN5PSI0Ni4yIiByPSIxLjIiIGZpbGw9IiMxQjE0MTAiLz48ZWxsaXBzZSBjeD0iNDgiIGN5PSI2MiIgcng9IjQuNSIgcnk9IjMuMiIgZmlsbD0iIzFCMTQxMCIvPjxwYXRoIGQ9Ik00NC41IDY4IFE0OCA3MC40NSA1MS41IDY4IiBzdHJva2U9IiMxQjE0MTAiIHN0cm9rZS13aWR0aD0iMS44IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48ZWxsaXBzZSBjeD0iMjgiIGN5PSI2MiIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRTlBM0EwIiBvcGFjaXR5PSIuMzUiLz48ZWxsaXBzZSBjeD0iNjgiIGN5PSI2MiIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRTlBM0EwIiBvcGFjaXR5PSIuMzUiLz48cGF0aCBkPSJNMjAgODYgUTQ4IDc0IDc2IDg2IFE3MiA5NiA0OCA5NiBRMjQgOTYgMjAgODYgWiIgZmlsbD0iI0M2QUM4RiIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iOTAiIHI9IjEuNiIgZmlsbD0iI0Y1RjBFOCIgb3BhY2l0eT0iLjgiLz48cGF0aCBkPSJNMTYgNTQgUTE2IDEyIDQ4IDEyIFE4MCAxMiA4MCA1NCIgc3Ryb2tlPSIjMkUyNjFEIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiLz48cmVjdCB4PSIxMSIgeT0iNDYiIHdpZHRoPSI5IiBoZWlnaHQ9IjE1IiByeD0iMy41IiBmaWxsPSIjMUYyRTMzIi8+PHJlY3QgeD0iNzYiIHk9IjQ2IiB3aWR0aD0iOSIgaGVpZ2h0PSIxNSIgcng9IjMuNSIgZmlsbD0iIzFGMkUzMyIvPjwvc3ZnPg=='},
   {id:'conejo',label:'Conejo',url:'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjM1JSIgcj0iNzUlIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyQTQwNDgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNTIyMkEiLz48L3JhZGlhbEdyYWRpZW50PjxyYWRpYWxHcmFkaWVudCBpZD0icmYiIGN4PSI0MCUiIGN5PSIzMCUiIHI9Ijc1JSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkJGNEVBIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQ0RCQkEwIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPjxlbGxpcHNlIGN4PSIzNyIgY3k9IjIyIiByeD0iNy41IiByeT0iMTkiIGZpbGw9InVybCgjcmYpIi8+PGVsbGlwc2UgY3g9IjM3IiBjeT0iMjQiIHJ4PSIzLjUiIHJ5PSIxMiIgZmlsbD0iI0U4QTdBMCIgb3BhY2l0eT0iLjg1Ii8+PGVsbGlwc2UgY3g9IjU5IiBjeT0iMjIiIHJ4PSI3LjUiIHJ5PSIxOSIgZmlsbD0idXJsKCNyZikiLz48ZWxsaXBzZSBjeD0iNTkiIGN5PSIyNCIgcng9IjMuNSIgcnk9IjEyIiBmaWxsPSIjRThBN0EwIiBvcGFjaXR5PSIuODUiLz48ZWxsaXBzZSBjeD0iNDgiIGN5PSI2MCIgcng9IjI0IiByeT0iMjIiIGZpbGw9InVybCgjcmYpIi8+PGVsbGlwc2UgY3g9IjM5IiBjeT0iNTciIHJ4PSIzLjQiIHJ5PSIzLjc0IiBmaWxsPSIjMUIxNDEwIi8+PGNpcmNsZSBjeD0iNDAuMTkiIGN5PSI1NS42NCIgcj0iMS4yMiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0zNC45MiA1MS45MCBRMzkgNDkuODYgNDMuMDggNTEuOTAiIHN0cm9rZT0iIzFCMTQxMCIgc3Ryb2tlLXdpZHRoPSIxLjQiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii42Ii8+PGVsbGlwc2UgY3g9IjU3IiBjeT0iNTciIHJ4PSIzLjQiIHJ5PSIzLjc0IiBmaWxsPSIjMUIxNDEwIi8+PGNpcmNsZSBjeD0iNTguMTkiIGN5PSI1NS42NCIgcj0iMS4yMiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01Mi45MiA1MS45MCBRNTcgNDkuODYgNjEuMDggNTEuOTAiIHN0cm9rZT0iIzFCMTQxMCIgc3Ryb2tlLXdpZHRoPSIxLjQiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii42Ii8+PGVsbGlwc2UgY3g9IjMzIiBjeT0iNjQiIHJ4PSI1IiByeT0iMyIgZmlsbD0iI0U4QTdBMCIgb3BhY2l0eT0iLjM1Ii8+PGVsbGlwc2UgY3g9IjYzIiBjeT0iNjQiIHJ4PSI1IiByeT0iMyIgZmlsbD0iI0U4QTdBMCIgb3BhY2l0eT0iLjM1Ii8+PGVsbGlwc2UgY3g9IjQ4IiBjeT0iNjQiIHJ4PSIzIiByeT0iMi40IiBmaWxsPSIjRTA4QThBIi8+PHBhdGggZD0iTTQ0IDY4IFE0OCA3MiA1MiA2OCIgc3Ryb2tlPSIjMUIxNDEwIiBzdHJva2Utd2lkdGg9IjEuNiIgZmlsbD0ibm9uZSIvPjxyZWN0IHg9IjQ2IiB5PSI2OCIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMUIxNDEwIiBzdHJva2Utd2lkdGg9Ii44Ii8+PGcgc3Ryb2tlPSIjOEI3QTY2IiBzdHJva2Utd2lkdGg9IjEuMiIgb3BhY2l0eT0iLjciPjxsaW5lIHgxPSIyMiIgeTE9IjY2IiB4Mj0iMzQiIHkyPSI2NyIvPjxsaW5lIHgxPSIyMiIgeTE9IjcyIiB4Mj0iMzQiIHkyPSI3MCIvPjxsaW5lIHgxPSI3NCIgeTE9IjY2IiB4Mj0iNjIiIHkyPSI2NyIvPjxsaW5lIHgxPSI3NCIgeTE9IjcyIiB4Mj0iNjIiIHkyPSI3MCIvPjwvZz48cGF0aCBkPSJNMjAgODYgUTQ4IDc0IDc2IDg2IFE3MiA5NiA0OCA5NiBRMjQgOTYgMjAgODYgWiIgZmlsbD0iIzFGMkUzMyIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iOTAiIHI9IjEuNiIgZmlsbD0iI0Y1RjBFOCIgb3BhY2l0eT0iLjgiLz48cGF0aCBkPSJNNjYgNDAgTDc2IDMzIEw3NiA0NyBaIE02NiA0MCBMNTYgMzMgTDU2IDQ3IFoiIGZpbGw9IiNDNkFDOEYiLz48Y2lyY2xlIGN4PSI2NiIgY3k9IjQwIiByPSIyLjYiIGZpbGw9IiM4RTc1NTYiLz48L3N2Zz4='}
 ];
-let signAvatar='',loginMode='in',authUser=null,profile={apodo:'',avatar_url:''},recovery=false;
+let signAvatar='',loginMode='in',authUser=null,recovery=false;
 function renderAvPick(){
   $('#avPick').innerHTML=AVATARS.map(a=>`<button type="button" data-av="${a.id}" class="${signAvatar===a.url?'on':''}" aria-label="${a.label}"><img src="${a.url}" alt=""></button>`).join('');
 }
@@ -853,7 +873,10 @@ async function profileSave(){
   const {error}=await SB.from('miembros').update({apodo,avatar_url:avatar}).eq('user_id',authUser.id);
   if(error)return msg.textContent='Error: '+error.message;
   if(np){const {error:pe}=await SB.auth.updateUser({password:np});if(pe)return msg.textContent='Error con la contraseña: '+pe.message;}
-  profile={apodo,avatar_url:avatar};renderAvatar();msg.textContent='Perfil guardado';toast('Perfil guardado');
+  const oldApodo=profile.apodo;
+  profile={apodo,avatar_url:avatar};
+  if(oldApodo&&oldApodo!==apodo)renameAll(oldApodo,apodo);
+  syncPeople();save();renderAvatar();msg.textContent='Perfil guardado';toast('Perfil guardado');
 }
 async function startApp(user){
   starting=true;
@@ -870,6 +893,7 @@ async function startApp(user){
   $('#login').style.display='none';
   if(row.data&&Object.keys(row.data).length){db=normDb(row.data);lastRemote=row.updated_at;localStorage.setItem(KEY,JSON.stringify(db));}
   else{await pushNow();}
+  syncPeople();await loadMemberNames();
   renderAll();
   if(recovery){recovery=false;openDrawer('perfil');}
   autoRates();
